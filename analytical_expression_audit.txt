@@ -1,0 +1,50 @@
+
+SQLGLOT ANALYTICAL EXPRESSION INVESTIGATION
+=================================================================
+
+Testing: Arithmetic
+Root expression: Select
+Expression classes: ['Column', 'From', 'Identifier', 'Mul', 'Select', 'Table']
+Normalized SQL: SELECT quantity * unitprice FROM public.online_retail
+
+Testing: Division
+Root expression: Select
+Expression classes: ['Column', 'Div', 'From', 'Identifier', 'Literal', 'Nullif', 'Select', 'Table']
+Normalized SQL: SELECT unitprice / NULLIF(quantity, 0) FROM public.online_retail
+
+Testing: Date subtraction
+Root expression: Select
+Expression classes: ['Column', 'From', 'Identifier', 'Interval', 'Literal', 'Select', 'Sub', 'Table', 'Var']
+Normalized SQL: SELECT invoicedate - INTERVAL '7 DAYS' FROM public.online_retail
+
+Testing: String concatenation
+Root expression: Select
+Expression classes: ['Column', 'DPipe', 'From', 'Identifier', 'Literal', 'Select', 'Table']
+Normalized SQL: SELECT country || ' retail' FROM public.online_retail
+
+Testing: Type conversion
+Root expression: Select
+Expression classes: ['Cast', 'Column', 'DataType', 'From', 'Identifier', 'Select', 'Table']
+Normalized SQL: SELECT CAST(unitprice AS DECIMAL) FROM public.online_retail
+
+Testing: CASE expression
+Root expression: Select
+Expression classes: ['Case', 'Column', 'From', 'GT', 'Identifier', 'If', 'Literal', 'Select', 'Table']
+Normalized SQL: SELECT CASE WHEN quantity > 10 THEN 'High' ELSE 'Low' END FROM public.online_retail
+
+Testing: Window function
+Root expression: Select
+Expression classes: ['Column', 'From', 'Identifier', 'Order', 'Ordered', 'RowNumber', 'Select', 'Table', 'Window']
+Normalized SQL: SELECT country, ROW_NUMBER() OVER (PARTITION BY country ORDER BY quantity DESC) FROM public.online_retail
+
+Testing: Ranking function
+Root expression: Select
+Expression classes: ['Column', 'From', 'Identifier', 'Order', 'Ordered', 'Rank', 'Select', 'Table', 'Window']
+Normalized SQL: SELECT RANK() OVER (ORDER BY unitprice DESC) FROM public.online_retail
+
+Testing: Conditional aggregate
+Root expression: Select
+Expression classes: ['Column', 'Count', 'Filter', 'From', 'GT', 'Identifier', 'Literal', 'Select', 'Star', 'Table', 'Where']
+Normalized SQL: SELECT COUNT(*) FILTER(WHERE quantity > 0) FROM public.online_retail
+
+ANALYTICAL EXPRESSION INVESTIGATION COMPLETED

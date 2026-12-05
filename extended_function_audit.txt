@@ -1,0 +1,75 @@
+
+EXTENDED SQLGLOT FUNCTION INVESTIGATION
+=================================================================
+
+Testing: DATE_PART
+Expression class: Extract
+Function name: YEAR
+SQL representation: EXTRACT(YEAR FROM invoicedate)
+
+Testing: TO_CHAR
+Expression class: TimeToStr
+Function name: 
+SQL representation: TO_CHAR(invoicedate, 'YYYY-MM')
+
+Testing: NULLIF
+Expression class: Nullif
+Function name: 
+SQL representation: NULLIF(quantity, 0)
+
+Testing: GREATEST
+Expression class: Greatest
+Function name: 
+SQL representation: GREATEST(quantity, 0)
+
+Testing: LEAST
+Expression class: Least
+Function name: 
+SQL representation: LEAST(quantity, 100)
+
+Testing: ABS
+Expression class: Abs
+Function name: 
+SQL representation: ABS(quantity)
+
+Testing: CEIL
+Expression class: Ceil
+Function name: 
+SQL representation: CEIL(unitprice)
+
+Testing: FLOOR
+Expression class: Floor
+Function name: 
+SQL representation: FLOOR(unitprice)
+
+Testing: LENGTH
+Expression class: Length
+Function name: 
+SQL representation: LENGTH(country)
+
+Testing: TRIM
+Expression class: Trim
+Function name: 
+SQL representation: TRIM(country)
+
+Testing: SUBSTRING
+Expression class: Substring
+Function name: 
+SQL representation: SUBSTRING(country FROM 1 FOR 3)
+
+Testing: CONCAT
+Expression class: Concat
+Function name: 
+SQL representation: CONCAT(country, ' retail')
+
+Testing: CURRENT_SETTING
+Expression class: Anonymous
+Function name: CURRENT_SETTING
+SQL representation: CURRENT_SETTING('search_path')
+
+Testing: PG_READ_FILE
+Expression class: Anonymous
+Function name: PG_READ_FILE
+SQL representation: PG_READ_FILE('/etc/passwd')
+
+EXTENDED INVESTIGATION COMPLETED

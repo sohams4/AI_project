@@ -1,0 +1,76 @@
+
+SQLGLOT FUNCTION ALLOWLIST INVESTIGATION
+============================================================
+
+Testing: COUNT
+Expression class: Count
+Function name: *
+SQL representation: COUNT(*)
+
+Testing: SUM
+Expression class: Sum
+Function name: 
+SQL representation: SUM(quantity)
+
+Testing: AVG
+Expression class: Avg
+Function name: 
+SQL representation: AVG(unitprice)
+
+Testing: MIN
+Expression class: Min
+Function name: 
+SQL representation: MIN(quantity)
+
+Testing: MAX
+Expression class: Max
+Function name: 
+SQL representation: MAX(quantity)
+
+Testing: ROUND
+Expression class: Round
+Function name: 
+SQL representation: ROUND(CAST(AVG(unitprice) AS DECIMAL), 2)
+Expression class: Cast
+Function name: 
+SQL representation: CAST(AVG(unitprice) AS DECIMAL)
+Expression class: Avg
+Function name: 
+SQL representation: AVG(unitprice)
+
+Testing: LOWER
+Expression class: Lower
+Function name: 
+SQL representation: LOWER(country)
+
+Testing: UPPER
+Expression class: Upper
+Function name: 
+SQL representation: UPPER(country)
+
+Testing: COALESCE
+Expression class: Coalesce
+Function name: 
+SQL representation: COALESCE(country, 'Unknown')
+
+Testing: DATE_TRUNC
+Expression class: TimestampTrunc
+Function name: 
+SQL representation: DATE_TRUNC('MONTH', invoicedate)
+
+Testing: EXTRACT
+Expression class: Extract
+Function name: YEAR
+SQL representation: EXTRACT(YEAR FROM invoicedate)
+
+Testing: VERSION
+Expression class: CurrentVersion
+Function name: 
+SQL representation: VERSION()
+
+Testing: PG_SLEEP
+Expression class: Anonymous
+Function name: PG_SLEEP
+SQL representation: PG_SLEEP(1)
+
+INVESTIGATION COMPLETED

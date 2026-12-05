@@ -30,3 +30,5 @@ Thumbs.db
 
 # Local diagnostic artifacts
 current_user
+# Backup files
+*.backup

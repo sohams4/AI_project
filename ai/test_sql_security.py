@@ -561,3 +561,72 @@ def test_reject_non_string_query():
 
     with pytest.raises(ValueError):
         validate_sql(None)
+        # ==================================================
+# ADDITIONAL FUNCTION SECURITY TESTS
+# ==================================================
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        """
+        SELECT VERSION()
+        FROM public."Assignment";
+        """,
+        """
+        SELECT pg_catalog.pg_sleep(1)
+        FROM public."Assignment";
+        """,
+        """
+        SELECT pg_catalog.current_setting('search_path')
+        FROM public."Assignment";
+        """,
+        """
+        SELECT pg_catalog.set_config(
+            'search_path', 'public', false
+        )
+        FROM public."Assignment";
+        """,
+    ]
+)
+def test_reject_schema_qualified_dangerous_functions(query):
+
+    with pytest.raises(ValueError):
+        validate_sql(query)
+
+
+def test_reject_union_with_unauthorized_table():
+
+    query = """
+        SELECT "Country"
+        FROM public."Assignment"
+
+        UNION ALL
+
+        SELECT tablename
+        FROM pg_catalog.pg_tables;
+    """
+
+    with pytest.raises(ValueError):
+        validate_sql(query)
+
+
+def test_reject_select_into():
+
+    query = """
+        SELECT *
+        INTO public.test_table
+        FROM public."Assignment";
+    """
+
+    with pytest.raises(ValueError):
+        validate_sql(query)
+
+
+def test_reject_function_without_table():
+
+    query = """
+        SELECT pg_sleep(1);
+    """
+
+    with pytest.raises(ValueError):
+        validate_sql(query)

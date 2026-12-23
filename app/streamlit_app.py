@@ -903,7 +903,8 @@ def generate_excel_report(data, kpi):
 
         # PROFESSIONAL FORMATTING
 
-        currency_format = '£#,##0.00'
+        currency_format ='[$£-en-GB]#,##0.00'
+        integer_format = '[$-809]#,##0'
 
         header_fill = PatternFill(
             fill_type="solid",
@@ -924,8 +925,6 @@ def generate_excel_report(data, kpi):
 
         currency_columns = {
 
-            "Executive Summary": ["B"],
-
             "Country Revenue": ["B"],
 
             "Product Performance": ["C"],
@@ -936,7 +935,6 @@ def generate_excel_report(data, kpi):
 
             "Monthly Revenue": ["B"]
         }
-
         # FORMAT WORKSHEETS
 
         for sheet_name, worksheet in writer.sheets.items():
@@ -979,21 +977,41 @@ def generate_excel_report(data, kpi):
                     35
                 )
 
-            # GBP FORMATTING
+                       # EXECUTIVE SUMMARY FORMATTING
 
-            for column_letter in currency_columns.get(
-                sheet_name,
-                []
-            ):
+            if sheet_name == "Executive Summary":
 
-                for row in range(
-                    2,
-                    worksheet.max_row + 1
-                ):
+                # Currency metrics
+                for row in [2, 6, 7]:
 
                     worksheet[
-                        f"{column_letter}{row}"
+                        f"B{row}"
                     ].number_format = currency_format
+
+                # Integer metrics
+                for row in [3, 4, 5]:
+
+                    worksheet[
+                        f"B{row}"
+                    ].number_format = integer_format
+
+            # OTHER WORKSHEET CURRENCY FORMATTING
+
+            else:
+
+                for column_letter in currency_columns.get(
+                    sheet_name,
+                    []
+                ):
+
+                    for row in range(
+                        2,
+                        worksheet.max_row + 1
+                    ):
+
+                        worksheet[
+                            f"{column_letter}{row}"
+                        ].number_format = currency_format
 
             # ROW FORMATTING
 

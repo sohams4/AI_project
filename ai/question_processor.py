@@ -3,6 +3,7 @@ import re
 
 from ai.llm_client import generate_response
 from ai.sql_assistant import validate_sql, execute_sql
+from ai.sql_semantic_validator import validate_sql_semantics
 
 
 # ==================================================
@@ -47,8 +48,8 @@ Business rules:
 5. Cancelled invoices must be excluded from
    valid sales revenue.
 
-6. Do not confuse net recorded revenue
-   with valid sales revenue.
+6. Do not confuse net recorded revenue from
+   valid sales revenue.
 
 7. Do not assume all returns are cancelled invoices.
 """
@@ -129,8 +130,8 @@ User question:
 
 def process_question(question):
     """
-    Generate SQL, validate it, execute it,
-    and generate an answer using actual results.
+    Generate SQL, validate security and semantics,
+    execute the query, and generate a business answer.
     """
 
     if not isinstance(question, str) or not question.strip():
@@ -140,15 +141,22 @@ def process_question(question):
 
     sql = generate_sql(question)
 
-    # STEP 2: Validate SQL
+    # STEP 2: Security validation
 
     safe_sql = validate_sql(sql)
 
-    # STEP 3: Execute validated SQL
+    # STEP 3: Business semantic validation
 
-    columns, rows = execute_sql(safe_sql)
+    semantic_sql = validate_sql_semantics(
+        question,
+        safe_sql
+    )
 
-    # STEP 4: Interpret actual database results
+    # STEP 4: Execute validated SQL
+
+    columns, rows = execute_sql(semantic_sql)
+
+    # STEP 5: Interpret actual database results
 
     interpretation_prompt = f"""
 You are DataPilot AI, a professional
@@ -161,7 +169,7 @@ USER QUESTION:
 {question}
 
 SQL EXECUTED:
-{safe_sql}
+{semantic_sql}
 
 RESULT COLUMNS:
 {columns}
@@ -193,16 +201,19 @@ INSTRUCTIONS:
 Return the final business answer.
 """
 
-    # STEP 5: Generate final answer
+    # STEP 6: Generate final answer
 
     answer = generate_response(interpretation_prompt)
 
     if not isinstance(answer, str):
         raise ValueError("Gemini generated an invalid answer.")
 
+    if not answer.strip():
+        raise ValueError("Gemini generated an empty answer.")
+
     return {
         "question": question,
-        "sql": safe_sql,
+        "sql": semantic_sql,
         "columns": columns,
         "results": rows,
         "answer": answer
@@ -226,7 +237,7 @@ if __name__ == "__main__":
         result = process_question(question)
 
         print("\n" + "=" * 55)
-        print("GENERATED SQL")
+        print("GENERATED AND VALIDATED SQL")
         print("=" * 55)
 
         print(result["sql"])

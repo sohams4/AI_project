@@ -10,7 +10,7 @@ from sqlalchemy.engine import URL
 # ENVIRONMENT CONFIGURATION
 # ==================================================
 
-load_dotenv(override=True)
+load_dotenv(override=False)
 
 
 DB_HOST = os.getenv("DB_HOST", "localhost")

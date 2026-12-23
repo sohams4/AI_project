@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 
 # Load project environment variables
-load_dotenv(override=True)
+load_dotenv(override=False)
 
 
 # Gemini configuration

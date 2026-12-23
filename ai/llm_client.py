@@ -5,12 +5,9 @@ import streamlit as st
 
 from dotenv import load_dotenv
 
-
-# Load local environment variables
 load_dotenv(override=False)
 
 
-# Read Streamlit Cloud secrets or local .env
 def get_config(key, default=None):
     try:
         return st.secrets.get(key, os.getenv(key, default))
@@ -18,7 +15,6 @@ def get_config(key, default=None):
         return os.getenv(key, default)
 
 
-# Gemini configuration
 GEMINI_API_KEY = get_config("GEMINI_API_KEY")
 
 GEMINI_MODEL = get_config(
@@ -27,18 +23,16 @@ GEMINI_MODEL = get_config(
 )
 
 GEMINI_API_URL = (
-    "https://generativelanguage.googleapis.com/v1beta/"
-    f"models/{GEMINI_MODEL}:generateContent"
+    "https://generativelanguage.googleapis.com/"
+    "v1beta/models/"
+    f"{GEMINI_MODEL}:generateContent"
 )
 
 
 def generate_response(prompt):
-    """Send a text prompt to Gemini and return its response."""
 
     if not GEMINI_API_KEY:
-        raise ValueError(
-            "Gemini API key is missing. Check .env or Streamlit secrets."
-        )
+        raise ValueError("Gemini API key is missing.")
 
     if not isinstance(prompt, str) or not prompt.strip():
         raise ValueError("Prompt cannot be empty.")
@@ -49,13 +43,9 @@ def generate_response(prompt):
     }
 
     payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": prompt}
-                ]
-            }
-        ],
+        "contents": [{
+            "parts": [{"text": prompt}]
+        }],
         "generationConfig": {
             "temperature": 0.2,
             "maxOutputTokens": 1024
@@ -71,13 +61,21 @@ def generate_response(prompt):
         )
 
         if not response.ok:
+            # Keep useful API diagnostics without exposing credentials.
+            try:
+                error_data = response.json()
+                message = error_data.get(
+                    "error", {}
+                ).get("message", "Unknown API error")
+            except ValueError:
+                message = "Unable to read API error response."
+
             raise RuntimeError(
-                f"Gemini API request failed "
-                f"(HTTP {response.status_code}). "
-                "Check your API key, model access and usage limits."
+                f"Gemini HTTP {response.status_code}: {message}"
             )
 
         data = response.json()
+
         candidates = data.get("candidates", [])
 
         if not candidates:
@@ -89,18 +87,18 @@ def generate_response(prompt):
             "content", {}
         ).get("parts", [])
 
-        generated_text = "".join(
+        answer = "".join(
             part.get("text", "")
             for part in parts
             if "text" in part
         ).strip()
 
-        if not generated_text:
+        if not answer:
             raise RuntimeError(
-                "Gemini returned an empty text response."
+                "Gemini returned an empty response."
             )
 
-        return generated_text
+        return answer
 
     except requests.exceptions.Timeout as error:
         raise RuntimeError(
@@ -109,25 +107,21 @@ def generate_response(prompt):
 
     except requests.exceptions.RequestException as error:
         raise RuntimeError(
-            "Unable to connect to Gemini API. "
-            "Check your internet connection."
+            "Unable to connect to Gemini API."
         ) from error
 
 
 if __name__ == "__main__":
 
-    print("\nDATAPILOT AI - GEMINI CONNECTION TEST")
+    print("DATAPILOT AI - GEMINI TEST")
 
     try:
         answer = generate_response(
-            "Explain what data analytics means in two sentences."
+            "Explain retail data analytics in two sentences."
         )
-
-        print("\nGemini response:")
         print(answer)
-
-        print("\nGEMINI CONNECTION SUCCESSFUL!")
+        print("GEMINI CONNECTION SUCCESSFUL!")
 
     except Exception as error:
-        print("\nGEMINI CONNECTION FAILED:")
+        print("GEMINI CONNECTION FAILED:")
         print(error)

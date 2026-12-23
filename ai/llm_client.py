@@ -1,17 +1,27 @@
 
 import os
 import requests
+import streamlit as st
 
 from dotenv import load_dotenv
 
 
-# Load project environment variables
+# Load local environment variables
 load_dotenv(override=False)
 
 
+# Read Streamlit Cloud secrets or local .env
+def get_config(key, default=None):
+    try:
+        return st.secrets.get(key, os.getenv(key, default))
+    except Exception:
+        return os.getenv(key, default)
+
+
 # Gemini configuration
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-GEMINI_MODEL = os.getenv(
+GEMINI_API_KEY = get_config("GEMINI_API_KEY")
+
+GEMINI_MODEL = get_config(
     "GEMINI_MODEL",
     "gemini-2.5-flash"
 )
@@ -23,13 +33,11 @@ GEMINI_API_URL = (
 
 
 def generate_response(prompt):
-    """
-    Send a text prompt to Gemini and return its response.
-    """
+    """Send a text prompt to Gemini and return its response."""
 
     if not GEMINI_API_KEY:
         raise ValueError(
-            "Gemini API key is missing. Check your .env file."
+            "Gemini API key is missing. Check .env or Streamlit secrets."
         )
 
     if not isinstance(prompt, str) or not prompt.strip():
@@ -70,7 +78,6 @@ def generate_response(prompt):
             )
 
         data = response.json()
-
         candidates = data.get("candidates", [])
 
         if not candidates:
@@ -107,7 +114,6 @@ def generate_response(prompt):
         ) from error
 
 
-# Manual connection test
 if __name__ == "__main__":
 
     print("\nDATAPILOT AI - GEMINI CONNECTION TEST")

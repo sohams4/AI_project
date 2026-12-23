@@ -71,3 +71,13 @@ engine = create_engine(
 )
 
 print("Database engine created successfully!")
+def test_database_connection():
+    try:
+        with engine.connect() as connection:
+            connection.exec_driver_sql("SELECT 1")
+
+        return True, "PostgreSQL connected successfully!"
+
+    except Exception as e:
+        logger_error = str(e)
+        return False, logger_error

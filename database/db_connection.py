@@ -58,6 +58,12 @@ CONNECT_ARGS = {
 # SQLALCHEMY ENGINE
 # ==================================================
 
+database_url = database_url.replace(
+    "postgresql://",
+    "postgresql+psycopg2://",
+    1
+)
+
 engine = create_engine(
     database_url,
     pool_size=POOL_SIZE,

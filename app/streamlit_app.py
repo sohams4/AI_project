@@ -527,6 +527,27 @@ def display_chart(df):
 
         return
 
+    df = df.copy()
+
+    for column in df.columns:
+
+        if not (
+            pd.api.types.is_datetime64_any_dtype(
+                df[column]
+            )
+            or pd.api.types.is_period_dtype(
+                df[column]
+            )
+        ):
+
+            converted = pd.to_numeric(
+                df[column],
+                errors="coerce"
+            )
+
+            if converted.notna().all():
+                df[column] = converted
+
     numeric_columns = df.select_dtypes(
         include="number"
     ).columns.tolist()
@@ -903,8 +924,8 @@ def generate_excel_report(data, kpi):
 
         # PROFESSIONAL FORMATTING
 
-        currency_format ='[$£-en-GB]#,##0.00'
-        integer_format = '[$-809]#,##0'
+        currency_format = '"£"#,##0.00'
+        integer_format = "#,##0"
 
         header_fill = PatternFill(
             fill_type="solid",
@@ -1109,11 +1130,17 @@ except Exception:
 # AI CHAT SESSION INITIALIZATION
 # ==================================================
 
+# PERSIST CHAT SESSION USING URL
+
 if "session_id" not in st.session_state:
 
-    st.session_state.session_id = str(
-        uuid.uuid4()
-    )
+    session_id = st.query_params.get("session_id")
+
+    if not session_id:
+        session_id = str(uuid.uuid4())
+        st.query_params["session_id"] = session_id
+
+    st.session_state.session_id = str(session_id)
 
 
 if "chat_history" not in st.session_state:
@@ -1879,10 +1906,28 @@ elif page == "AI Analytics Assistant":
                         st.subheader(
                             "📊 Visualization"
                         )
+			                    # VISUALIZATION
 
-                        display_chart(
-                            result_df
+                    if len(result_df.columns) >= 2:
+
+                        st.subheader("📊 Visualization")
+
+                        st.write(
+                            "DEBUG COLUMNS:",
+                            result_df.columns.tolist()
                         )
+
+                        st.write(
+                            "DEBUG DTYPES:",
+                            result_df.dtypes.astype(str).to_dict()
+                        )
+
+                        st.write(
+                            "DEBUG DATA:",
+                            result_df.head()
+                        )
+
+                        display_chart(result_df)
 
                 else:
 

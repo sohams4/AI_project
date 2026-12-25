@@ -1,4 +1,3 @@
-
 import re
 
 from ai.llm_client import generate_response
@@ -6,61 +5,215 @@ from ai.sql_assistant import validate_sql, execute_sql
 from ai.sql_semantic_validator import validate_sql_semantics
 
 
-# ==================================================
-# DATABASE SCHEMA
-# ==================================================
-
 DATABASE_SCHEMA = """
 Table: public."Assignment"
 
 Columns:
-- "InvoiceNo" TEXT
-- "StockCode" TEXT
-- "Description" TEXT
-- "Quantity" INTEGER
-- "InvoiceDate" TIMESTAMP
-- "UnitPrice" NUMERIC
-- "CustomerID" NUMERIC
-- "Country" TEXT
-- "missing_description" BOOLEAN
-- "missing_customer_id" BOOLEAN
-- "negative_quantity" BOOLEAN
-- "invalid_price" BOOLEAN
-- "cancelled_invoice" BOOLEAN
+"InvoiceNo", "StockCode", "Description",
+"Quantity", "InvoiceDate", "UnitPrice",
+"CustomerID", "Country", "invalid_price",
+"cancelled_invoice"
 
-Business rules:
+Valid sales:
+cancelled_invoice = FALSE
+invalid_price = FALSE
+Quantity > 0
 
-1. Net recorded revenue:
-   SUM("Quantity" * "UnitPrice")
-   across all records.
-
-2. Valid sales revenue:
-   SUM("Quantity" * "UnitPrice")
-   WHERE "cancelled_invoice" = FALSE
-   AND "invalid_price" = FALSE
-   AND "Quantity" > 0.
-
-3. Returns:
-   Records where "Quantity" < 0.
-
-4. Report returns separately when relevant.
-
-5. Cancelled invoices must be excluded from
-   valid sales revenue.
-
-6. Do not confuse net recorded revenue from
-   valid sales revenue.
-
-7. Do not assume all returns are cancelled invoices.
+Revenue:
+SUM("Quantity" * "UnitPrice")
 """
 
 
 # ==================================================
-# SQL GENERATION
+# DIRECT SQL FALLBACK
+# ==================================================
+
+def get_fallback_query(question):
+
+    q = question.lower()
+
+    valid_filter = """
+        WHERE "cancelled_invoice" = FALSE
+          AND "invalid_price" = FALSE
+          AND "Quantity" > 0
+    """
+
+    # MONTHLY REVENUE
+
+    if (
+        "month" in q
+        and ("revenue" in q or "sales" in q)
+    ):
+
+        sql = """
+            SELECT
+                DATE_TRUNC(
+                    'month',
+                    "InvoiceDate"
+                ) AS month,
+
+                ROUND(
+                    SUM(
+                        "Quantity" * "UnitPrice"
+                    ),
+                    2
+                ) AS revenue
+
+            FROM public."Assignment"
+
+            WHERE "cancelled_invoice" = FALSE
+              AND "invalid_price" = FALSE
+              AND "Quantity" > 0
+
+            GROUP BY DATE_TRUNC(
+                'month',
+                "InvoiceDate"
+            )
+
+            ORDER BY month
+        """
+
+        return sql, True, "Monthly valid sales revenue"
+
+    # TOP 10 CUSTOMERS
+
+    if (
+        "customer" in q
+        and ("top" in q or "highest" in q)
+        and ("revenue" in q or "sales" in q)
+    ):
+
+        sql = """
+            SELECT
+                "CustomerID" AS customerid,
+
+                ROUND(
+                    SUM(
+                        "Quantity" * "UnitPrice"
+                    ),
+                    2
+                ) AS revenue
+
+            FROM public."Assignment"
+
+            WHERE "cancelled_invoice" = FALSE
+              AND "invalid_price" = FALSE
+              AND "Quantity" > 0
+              AND "CustomerID" IS NOT NULL
+
+            GROUP BY "CustomerID"
+
+            ORDER BY revenue DESC
+
+            LIMIT 10
+        """
+
+        return sql, True, "Top 10 customers by valid sales revenue"
+
+    # TOP 10 PRODUCTS
+
+    if (
+        ("product" in q or "products" in q)
+        and ("top" in q or "highest" in q)
+        and ("revenue" in q or "sales" in q)
+    ):
+
+        sql = """
+            SELECT
+                "StockCode" AS stockcode,
+
+                MAX("Description") AS description,
+
+                ROUND(
+                    SUM(
+                        "Quantity" * "UnitPrice"
+                    ),
+                    2
+                ) AS revenue
+
+            FROM public."Assignment"
+
+            WHERE "cancelled_invoice" = FALSE
+              AND "invalid_price" = FALSE
+              AND "Quantity" > 0
+
+            GROUP BY "StockCode"
+
+            ORDER BY revenue DESC
+
+            LIMIT 10
+        """
+
+        return sql, True, "Top 10 products by valid sales revenue"
+
+    # TOP 10 COUNTRIES
+
+    if (
+        "countr" in q
+        and ("top" in q or "highest" in q)
+        and ("revenue" in q or "sales" in q)
+    ):
+
+        sql = """
+            SELECT
+                "Country" AS country,
+
+                ROUND(
+                    SUM(
+                        "Quantity" * "UnitPrice"
+                    ),
+                    2
+                ) AS revenue
+
+            FROM public."Assignment"
+
+            WHERE "cancelled_invoice" = FALSE
+              AND "invalid_price" = FALSE
+              AND "Quantity" > 0
+
+            GROUP BY "Country"
+
+            ORDER BY revenue DESC
+
+            LIMIT 10
+        """
+
+        return sql, True, "Top 10 countries by valid sales revenue"
+
+    # RETURNED TRANSACTIONS
+
+    if "return" in q:
+
+        sql = """
+            SELECT
+                "InvoiceNo",
+                "StockCode",
+                "Description",
+                "Quantity",
+                "InvoiceDate",
+                "UnitPrice",
+                "CustomerID",
+                "Country"
+
+            FROM public."Assignment"
+
+            WHERE "Quantity" < 0
+
+            ORDER BY "InvoiceDate" DESC
+
+            LIMIT 1000
+        """
+
+        return sql, False, "Returned transactions"
+
+    return None
+
+
+# ==================================================
+# SQL GENERATION USING GEMINI
 # ==================================================
 
 def generate_sql(question):
-    """Generate PostgreSQL SQL using Gemini."""
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Question cannot be empty.")
@@ -71,26 +224,15 @@ You are the SQL generation engine for DataPilot AI.
 DATABASE SCHEMA:
 {DATABASE_SCHEMA}
 
-STRICT RULES:
-
+Rules:
 1. Generate only SELECT queries.
-2. Only access public."Assignment".
-3. Never invent database tables or columns.
-4. Use exact quoted column names.
-5. Generate PostgreSQL-compatible SQL.
-6. Do not generate multiple statements.
-7. Do not use markdown code fences.
-8. Return only SQL.
-9. Do not include explanations.
-10. Follow all business rules.
-11. Use valid sales filters when asking
-    for valid sales revenue.
-12. Use all records when asking for
-    net recorded revenue.
-13. Do not exclude returns unless the
-    question specifically asks for valid sales.
-14. Use appropriate GROUP BY and ORDER BY.
-15. Use LIMIT when the user requests top N results.
+2. Use only public."Assignment".
+3. Use exact quoted column names.
+4. Generate PostgreSQL SQL.
+5. Generate only one statement.
+6. Never invent columns.
+7. Apply valid sales filters when requested.
+8. Return SQL only.
 
 User question:
 {question}
@@ -103,8 +245,6 @@ User question:
 
     sql = response.strip()
 
-    # Remove Markdown SQL code fences.
-
     sql = re.sub(
         r"^```(?:sql)?\s*",
         "",
@@ -112,11 +252,7 @@ User question:
         flags=re.IGNORECASE
     )
 
-    sql = re.sub(
-        r"\s*```$",
-        "",
-        sql
-    )
+    sql = re.sub(r"\s*```$", "", sql)
 
     if not sql:
         raise ValueError("Gemini generated empty SQL.")
@@ -129,86 +265,102 @@ User question:
 # ==================================================
 
 def process_question(question):
-    """
-    Generate SQL, validate security and semantics,
-    execute the query, and generate a business answer.
-    """
 
     if not isinstance(question, str) or not question.strip():
         raise ValueError("Question cannot be empty.")
 
-    # STEP 1: Generate SQL
+    # STEP 1: Try direct PostgreSQL fallback first.
+
+    fallback = get_fallback_query(question)
+
+    if fallback is not None:
+
+        sql, is_valid_sales, description = fallback
+
+        safe_sql = validate_sql(sql)
+
+        # Force valid-sales semantic checks for fallback
+        # revenue queries, including top-N questions.
+
+        semantic_question = (
+            "valid sales revenue " + question
+            if is_valid_sales
+            else question
+        )
+
+        semantic_sql = validate_sql_semantics(
+            semantic_question,
+            safe_sql
+        )
+
+        columns, rows = execute_sql(semantic_sql)
+
+        if not rows:
+
+            answer = "No matching records were found."
+
+        else:
+
+            answer = (
+                f"{description} retrieved successfully. "
+                f"The database returned {len(rows)} result rows. "
+                "All monetary calculations use the database results."
+            )
+
+        return {
+            "question": question,
+            "sql": semantic_sql,
+            "columns": columns,
+            "results": rows,
+            "answer": answer
+        }
+
+    # STEP 2: Use Gemini for other questions.
 
     sql = generate_sql(question)
 
-    # STEP 2: Security validation
-
     safe_sql = validate_sql(sql)
-
-    # STEP 3: Business semantic validation
 
     semantic_sql = validate_sql_semantics(
         question,
         safe_sql
     )
 
-    # STEP 4: Execute validated SQL
+    # STEP 3: Execute SQL.
 
     columns, rows = execute_sql(semantic_sql)
 
-    # STEP 5: Interpret actual database results
+    # STEP 4: Generate business explanation.
 
     interpretation_prompt = f"""
-You are DataPilot AI, a professional
-business intelligence and data analytics assistant.
+You are DataPilot AI.
 
-Answer the user's question using ONLY
-the actual SQL query results.
+Answer using ONLY these actual SQL results.
 
-USER QUESTION:
+QUESTION:
 {question}
 
-SQL EXECUTED:
+SQL:
 {semantic_sql}
 
-RESULT COLUMNS:
+COLUMNS:
 {columns}
 
-ACTUAL QUERY RESULTS:
+RESULTS:
 {rows}
 
-INSTRUCTIONS:
-
-1. Give a clear and accurate answer.
-2. Use actual values from SQL results.
-3. Never invent numbers or facts.
-4. Explain important business insights briefly.
-5. Format monetary values clearly.
-6. Use £ as the currency symbol for this
-   UK retail dataset.
-7. Distinguish net recorded revenue from
-   valid sales revenue.
-8. Explain whether returns are included.
-9. Do not claim that a result is valid sales
-   revenue unless the SQL uses the required
-   valid sales filters.
-10. Present rankings in descending order
-    when appropriate.
-11. If no records are returned, explain that
-    no matching records were found.
-12. Keep the answer professional and readable.
-
-Return the final business answer.
+Rules:
+1. Never invent figures.
+2. Use GBP (£) for monetary values.
+3. Explain business insights clearly.
+4. Distinguish valid sales from net revenue.
+5. Explain returns when relevant.
+6. Keep the answer professional.
 """
-
-    # STEP 6: Generate final answer
 
     answer = generate_response(interpretation_prompt)
 
-    if not isinstance(answer, str):
-        raise ValueError("Gemini generated an invalid answer.")
-
-    if not answer.strip():
+    if not isinstance(answer, str) or not answer.strip():
         raise ValueError("Gemini generated an empty answer.")
 
     return {
@@ -216,55 +368,36 @@ Return the final business answer.
         "sql": semantic_sql,
         "columns": columns,
         "results": rows,
-        "answer": answer
+        "answer": answer.strip()
     }
 
 
 # ==================================================
-# MANUAL TESTING
+# MANUAL TEST
 # ==================================================
 
 if __name__ == "__main__":
 
-    print("\n" + "=" * 55)
-    print("       DATAPILOT AI - GEMINI SQL ASSISTANT")
-    print("=" * 55)
-
-    question = input("\nAsk a data analytics question: ")
+    question = input("Ask DataPilot AI: ")
 
     try:
 
         result = process_question(question)
 
-        print("\n" + "=" * 55)
-        print("GENERATED AND VALIDATED SQL")
-        print("=" * 55)
-
+        print("\nGENERATED SQL:")
         print(result["sql"])
 
-        print("\n" + "=" * 55)
-        print("QUERY RESULTS")
-        print("=" * 55)
+        print("\nRESULTS:")
 
-        print("Columns:", result["columns"])
+        print(result["columns"])
 
         for row in result["results"]:
             print(row)
 
-        print("\n" + "=" * 55)
-        print("DATAPILOT AI ANSWER")
-        print("=" * 55)
-
+        print("\nANSWER:")
         print(result["answer"])
-
-        print("\n" + "=" * 55)
-        print("QUESTION PROCESSED SUCCESSFULLY")
-        print("=" * 55)
 
     except Exception as error:
 
-        print("\n" + "=" * 55)
-        print("ERROR")
-        print("=" * 55)
-
-        print(str(error))
+        print("\nERROR:")
+        print(error)
